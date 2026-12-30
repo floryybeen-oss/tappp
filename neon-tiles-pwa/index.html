@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Neon Tiles</title>
+<meta name="theme-color" content="#05030f">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#05030f;color:#eaf6ff;font-family:system-ui,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;background:rgba(5,3,15,.55);overflow:auto;padding:16px;z-index:5}
+.hidden{display:none!important}
+.row.wrap{flex-wrap:wrap}.row.wrap button{flex:1 0 30%;font-size:13px}
+.card{margin:auto;width:min(460px,100%);background:#0d0a22ee;border:1px solid #2ee6ff66;border-radius:18px;padding:24px;box-shadow:0 0 40px #2ee6ff33,0 0 80px #ff2ec822;text-align:center}
+h1{font-size:32px;letter-spacing:4px;text-shadow:0 0 10px #2ee6ff,0 0 26px #ff2ec8;margin-bottom:6px}
+h2{margin-bottom:12px;text-shadow:0 0 12px #2ee6ff}
+p{color:#9fb0d0;font-size:14px;line-height:1.5}
+label{display:block;text-align:left;font-size:13px;color:#9fb0d0;margin:14px 0 6px}
+input[type=range]{width:100%;accent-color:#2ee6ff}
+button,.file{display:inline-block;cursor:pointer;font:600 15px inherit;font-family:inherit;color:#eaf6ff;background:#171238;border:1px solid #2ee6ff88;border-radius:10px;padding:11px 18px}
+button:hover,.file:hover{box-shadow:0 0 14px #2ee6ff88}
+button:disabled{opacity:.4;cursor:default;box-shadow:none}
+.file{display:block;margin-top:14px;border-style:dashed;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;margin-top:4px}
+.row button{flex:1;padding:10px 6px}
+.row button.on{background:#ff2ec8;border-color:#ff9be6;box-shadow:0 0 16px #ff2ec8aa}
+.primary{width:100%;margin-top:18px;background:linear-gradient(90deg,#0aa8c4,#c4189a);border:0}
+#status{min-height:21px;margin-top:10px}
+.wide{width:100%;margin-top:10px}
+.check{display:flex;gap:8px;align-items:center}
+#pauseBtn{position:fixed;top:12px;right:12px;z-index:4;padding:8px 14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.stats div{background:#171238;border-radius:10px;padding:10px}
+.stats b{display:block;font-size:24px}
+.actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.tools button{padding:10px 6px;font-size:13px}
+.item{display:flex;gap:8px;margin-top:8px}.item button:first-child{flex:1;text-align:left;overflow-wrap:anywhere}
+#edCanvas{position:static;width:100%;height:46vh;background:#08051a;border-radius:10px;touch-action:none}
+#editor .card{padding:14px}
+#calTap{width:100%;height:150px;font-size:22px;margin-top:14px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<button id="pauseBtn" class="hidden">❚❚ Esc</button>
+
+<div id="menu" class="screen">
+  <div class="card">
+    <h1>NEON TILES</h1>
+    <p>Жмите блоки по порядку. Длинные держите.<br>Ошибка завершает игру.</p>
+    <label class="file" for="file" id="fileLabel">🎵 Выбрать трек (MP3, WAV, OGG)</label>
+    <input type="file" id="file" accept="audio/*,.mp3,.wav,.ogg" class="hidden">
+    <button class="primary" id="start" disabled>▶ Начать</button>
+    <button id="demo" class="wide" disabled>🎧 Прослушать с щелчками</button>
+    <button id="record" class="wide" disabled>⏺ Записать свою карту</button>
+    <div class="tools">
+      <button id="openLibrary">📚 Библиотека</button>
+      <button id="openEditor" disabled>✏️ Редактор</button>
+      <button id="openPractice" disabled>🎯 Тренировка</button>
+      <button id="openCalib">🎚 Калибровка</button>
+    </div>
+    <button id="duel" class="wide" disabled>⚔️ Дуэль вдвоём</button>
+    <button id="openSettings" class="wide">⚙ Настройки</button>
+    <p id="status"></p>
+  </div>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="card">
+    <h2>Настройки</h2>
+    <label>Сложность</label>
+    <div class="row" id="diff">
+      <button data-d="easy">Лёгкий</button>
+      <button data-d="medium">Средний</button>
+      <button data-d="hard">Сложный</button>
+    </div>
+    <label>Дорожки</label>
+    <div class="row" id="mode">
+      <button data-m="2">2 дорожки</button>
+      <button data-m="4">4 дорожки</button>
+    </div>
+    <label>Фон</label>
+    <div class="row wrap" id="theme">
+      <button data-t="arcade">🕹 Аркада</button>
+      <button data-t="city">🌃 Город</button>
+      <button data-t="space">🪐 Космос</button>
+      <button data-t="forest">🌙 Лес</button>
+      <button data-t="desert">🏜 Закат</button>
+      <button data-t="auto">🔄 Авто</button>
+    </div>
+    <label>Плотность нот: <span id="densV"></span>%</label>
+    <input type="range" id="dens" min="50" max="160" step="10" value="100">
+    <label>Громкость: <span id="volV"></span>%</label>
+    <input type="range" id="vol" min="0" max="100" value="80">
+    <label>Смещение (offset): <span id="offV"></span> мс</label>
+    <input type="range" id="off" min="-300" max="300" step="5" value="0">
+    <p style="text-align:left;font-size:12px">Если звук запаздывает (например, Bluetooth) и вы нажимаете позже нот, увеличьте значение.</p>
+    <label class="check"><input type="checkbox" id="noFail"> Без поражения (ошибки не заканчивают игру)</label>
+    <label class="check"><input type="checkbox" id="endless"> Бесконечный режим (по кругу, всё быстрее)</label>
+    <label class="check"><input type="checkbox" id="tap"> Звук нажатия</label>
+    <label>Что слушать</label>
+    <div class="row" id="focus">
+      <button data-f="all">Всё</button>
+      <button data-f="drums">Ударные</button>
+      <button data-f="melody">Мелодия и вокал</button>
+    </div>
+    <label>Темп: <span id="bpmV">выберите трек</span></label>
+    <div class="row" id="bpm">
+      <button data-b="0.5">÷2</button>
+      <button data-b="1">Авто</button>
+      <button data-b="2">×2</button>
+    </div>
+    <label class="check"><input type="checkbox" id="ai"> 🧠 Нейросеть для мелодии (нужен интернет)</label>
+    <label class="check"><input type="checkbox" id="useMine" checked> Играть мою карту, если записана</label>
+    <button id="deleteMap" class="wide hidden">🗑 Удалить мою карту</button>
+    <button class="primary" id="closeSettings">Готово</button>
+  </div>
+</div>
+
+<div id="library" class="screen hidden"><div class="card">
+  <h2>Библиотека</h2><div id="libList"></div>
+  <button class="primary back">Назад</button>
+</div></div>
+
+<div id="calib" class="screen hidden"><div class="card">
+  <h2>Калибровка</h2>
+  <p>Нажимайте кнопку или любую клавишу точно на каждый щелчок. Первые два щелчка пробные.</p>
+  <button id="calTap">ТАП</button>
+  <p id="calInfo"></p>
+  <button id="calStart" class="wide">▶ Старт</button>
+  <button class="primary back">Назад</button>
+</div></div>
+
+<div id="practice" class="screen hidden"><div class="card">
+  <h2>Тренировка</h2>
+  <p>Выбранный кусок играет по кругу, ошибки не завершают игру. При замедлении звук становится ниже.</p>
+  <label>Начало: <span id="prFromV"></span></label><input type="range" id="prFrom" min="0" step="1" value="0">
+  <label>Конец: <span id="prToV"></span></label><input type="range" id="prTo" min="0" step="1">
+  <label>Скорость: <span id="prRateV"></span>%</label><input type="range" id="prRate" min="50" max="100" step="5" value="75">
+  <button class="primary" id="prStart">▶ Тренировать</button>
+  <button class="wide back">Назад</button>
+</div></div>
+
+<div id="editor" class="screen hidden"><div class="card">
+  <canvas id="edCanvas"></canvas>
+  <p>Касание пустого места добавляет ноту, касание ноты удаляет. Тяните, чтобы прокрутить.</p>
+  <input type="range" id="edPos" min="0" step="0.01" value="0">
+  <div class="tools">
+    <button id="edPlay">▶ Слушать</button><button id="edLong">Нота: обычная</button>
+    <button id="edSave">💾 Сохранить</button><button id="edExport">⬇ В файл</button>
+    <button id="edImport">⬆ Из файла</button><button class="back">Назад</button>
+  </div>
+  <input type="file" id="edFile" accept=".json,application/json" class="hidden">
+  <p id="edInfo"></p>
+</div></div>
+
+<div id="pause" class="screen hidden">
+  <div class="card">
+    <h2>Пауза</h2>
+    <label>Громкость</label>
+    <input type="range" id="vol2" min="0" max="100">
+    <div class="actions">
+      <button id="resume">Продолжить (Esc)</button>
+      <button id="saveMap" class="hidden">💾 Сохранить карту</button>
+      <button class="restart">Заново (R)</button>
+      <button class="toMenu">В меню</button>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="screen hidden">
+  <div class="card">
+    <h2 id="resTitle"></h2>
+    <p id="resTrack"></p>
+    <div class="stats" id="stats"></div>
+    <p id="timing"></p>
+    <div id="review" class="hidden">
+      <canvas id="revCanvas" style="position:static;width:100%;height:56px;margin-top:10px;border-radius:8px;background:#171238"></canvas>
+      <p id="revInfo"></p>
+      <button id="revTrain" class="wide">🎯 Потренировать это место</button>
+    </div>
+    <div class="actions">
+      <button id="applyOff" class="hidden"></button>
+      <button class="restart">Ещё раз (R)</button>
+      <button class="toMenu">В меню</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const COLORS = ['#2ee6ff', '#ff2ec8', '#b6ff3a', '#ffb52e'];
+const KEYS = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'];
+const DIFF = {
+  easy:   { k: 1.2, floor: .18, level: 1, gap: .42, approach: 1.7 },
+  medium: { k: .8,  floor: .12, level: 2, gap: .28, approach: 1.4 },
+  hard:   { k: .4,  floor: .07, level: 3, gap: .17, approach: 1.15 }
+};
+const WIN = { perfect: .07, great: .13, early: .3, late: .2 };
+const LEAD = 3;
+
+let actx, gain, analyser, spectrum;
+let buffer = null, features = null, trackName = '', loadToken = 0;
+let focusOn = 'all', mode = 'play', clicked = 0, difficulty = 'medium', lanes = 2, theme = 'arcade';
+let state = 'menu';             // menu | playing | paused | resuming | results
+let notes = [], startAt = 0, endTime = 0, nextMiss = 0, g = null;
+let particles = [], popup = null, resumeAt = 0;
+const held = [new Set(), new Set(), new Set(), new Set()];
+const flash = [0, 0, 0, 0];
+
+/* ---------- настройки ---------- */
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('neonRhythm') || '{}');
+    if (s.vol != null) $('vol').value = s.vol;
+    if (s.off != null) $('off').value = s.off;
+    if (DIFF[s.diff]) difficulty = s.diff;
+    if (s.lanes === 2 || s.lanes === 4) lanes = s.lanes;
+    if (s.theme === 'auto' || THEMES[s.theme]) theme = s.theme;
+    if (s.dens) $('dens').value = s.dens;
+    if (['all', 'drums', 'melody'].includes(s.focus)) focusOn = s.focus;
+    $('useMine').checked = s.useMine !== false;
+    $('ai').checked = !!s.ai;
+    $('noFail').checked = !!s.noFail;
+    $('endless').checked = !!s.endless;
+    $('tap').checked = !!s.tap;
+  } catch (e) {}
+}
+function saveSettings() {
+  try {
+    localStorage.setItem('neonRhythm', JSON.stringify({
+      vol: $('vol').value, off: $('off').value, diff: difficulty, lanes: ownLanes || lanes, theme, dens: $('dens').value, focus: focusOn, useMine: $('useMine').checked, ai: $('ai').checked, noFail: $('noFail').checked, endless: $('endless').checked, tap: $('tap').checked
+    }));
+  } catch (e) {}
+}
+function syncUI() {
+  $('volV').textContent = $('vol').value;
+  $('vol2').value = $('vol').value;
+  $('offV').textContent = $('off').value;
+  $('densV').textContent = $('dens').value;
+  document.querySelectorAll('#focus button').forEach(b => b.classList.toggle('on', b.dataset.f === focusOn));
+  document.querySelectorAll('#bpm button').forEach(b => b.classList.toggle('on', +b.dataset.b === (features ? features.factor : 1)));
+  $('bpmV').textContent = features && features.bpm ? `${Math.round(features.bpm * features.factor)} BPM` : 'не определён';
+  document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', +b.dataset.m === lanes));
+  document.querySelectorAll('#theme button').forEach(b => b.classList.toggle('on', b.dataset.t === theme));
+  document.querySelectorAll('#diff button').forEach(b => b.classList.toggle('on', b.dataset.d === difficulty));
+  if (gain) gain.gain.value = $('vol').value / 100;
+}
+
+/* ---------- звук и анализ ---------- */
+function initAudio() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  gain = actx.createGain();
+  analyser = actx.createAnalyser();
+  analyser.fftSize = 128;
+  analyser.smoothingTimeConstant = .8;
+  spectrum = new Uint8Array(analyser.frequencyBinCount);
+  gain.connect(analyser);
+  analyser.connect(actx.destination);
+  syncUI();
+}
+
+/* ---------- распознавание ----------
+   1. спектральный поток по частотным полосам (ловит удары и новые ноты мелодии)
+   2. темп по автокорреляции, доли — динамическим программированием
+   3. ноты: пики потока, приоритет у тех, что попадают в долю; время уточняется по сэмплам */
+const SR = 22050, HOP = 256, N = 1024, NB = 36;
+
+function fft(re, im) {
+  for (let i = 1, j = 0; i < N; i++) {
+    let bit = N >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= N; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < N; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const u = i + k, v = u + len / 2;
+        const xr = re[v] * cr - im[v] * ci, xi = re[v] * ci + im[v] * cr;
+        re[v] = re[u] - xr; im[v] = im[u] - xi; re[u] += xr; im[u] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+
+function normalize(f) {
+  const sorted = Float32Array.from(f).sort();
+  const norm = sorted[Math.floor(f.length * .98)] || sorted[f.length - 1] || 1;
+  for (let i = 0; i < f.length; i++) f[i] = Math.min(1.5, f[i] / norm);
+}
+
+function findBeats(onset, step) {
+  const n = onset.length;
+  let mean = 0;
+  for (const v of onset) mean += v / n;
+  const x = Float32Array.from(onset, v => v - mean);
+  const lo = Math.floor(60 / 200 / step), hi = Math.ceil(60 / 60 / step);
+  const ac = new Float64Array(hi * 2 + 2);
+  for (let l = lo >> 1; l < ac.length && l < n; l++) {
+    let sum = 0;
+    for (let i = l; i < n; i++) sum += x[i] * x[i - l];
+    ac[l] = sum / (n - l);
+  }
+  let P = 0, best = 0;
+  for (let l = lo; l <= hi; l++) {
+    const prior = Math.exp(-.5 * (Math.log2(l * step / .5) / .9) ** 2);
+    const v = (ac[l] + .5 * ac[l * 2]) * prior;
+    if (v > best) { best = v; P = l; }
+  }
+  if (!P) return { beats: [], bpm: 0 };
+  // дробная часть периода — по параболе
+  const d = ac[P - 1] - 2 * ac[P] + ac[P + 1];
+  const period = P + (d < 0 ? Math.max(-.5, Math.min(.5, .5 * (ac[P - 1] - ac[P + 1]) / d)) : 0);
+
+  const score = new Float32Array(n), back = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    let top = 0, from = -1;
+    for (let j = Math.max(0, i - Math.round(period * 2)); j <= i - Math.round(period / 2); j++) {
+      const v = score[j] - 6 * Math.log((i - j) / period) ** 2;
+      if (v > top) { top = v; from = j; }
+    }
+    score[i] = onset[i] + top;
+    back[i] = from;
+  }
+  let end = n - 1;
+  for (let i = Math.max(0, n - Math.round(period * 2)); i < n; i++) if (score[i] > score[end]) end = i;
+  const beats = [];
+  for (let i = end; i >= 0; i = back[i]) beats.push(i);
+  return { beats: beats.reverse(), bpm: Math.round(60 / (period * step)) };
+}
+
+async function analyze(buf, progress = () => {}) {
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const off = new Offline(1, Math.ceil(buf.duration * SR), SR);
+  const src = off.createBufferSource();
+  src.buffer = buf;
+  src.connect(off.destination);
+  src.start();
+  const data = (await off.startRendering()).getChannelData(0);
+
+  const step = HOP / SR, frames = Math.floor(data.length / HOP);
+  const win = Float32Array.from({ length: N }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / N));
+  const edges = [2];
+  for (let b = 1; b <= NB; b++) edges.push(Math.max(edges[b - 1] + 1, Math.round(2 * Math.pow(N / 4, b / NB))));
+  const spec = new Float32Array(frames * NB), energy = new Float32Array(frames);
+  const re = new Float32Array(N), im = new Float32Array(N);
+  for (let f = 0; f < frames; f++) {
+    let sum = 0;
+    for (let i = 0; i < N; i++) {
+      const v = data[f * HOP + i - N / 2] || 0;
+      re[i] = v * win[i]; im[i] = 0; sum += v * v;
+    }
+    energy[f] = Math.sqrt(sum / N);
+    fft(re, im);
+    for (let b = 0; b < NB; b++) {
+      let m = 0;
+      for (let k = edges[b]; k < edges[b + 1] && k < N / 2; k++) m += Math.hypot(re[k], im[k]);
+      spec[f * NB + b] = Math.log1p(m);
+    }
+    if (f % 1500 === 0) { progress(f / frames); await new Promise(r => setTimeout(r)); }
+  }
+
+  const onset = new Float32Array(frames), low = new Float32Array(frames), tone = new Float32Array(frames);
+  for (let f = 0; f < frames; f++) {
+    let sum = 0, weighted = 0;
+    for (let b = 0; b < NB; b++) {
+      // сравниваем с соседними полосами прошлого кадра, чтобы вибрато не давало ложных нот
+      let ref = 0;
+      if (f > 1) for (let k = Math.max(0, b - 1); k <= Math.min(NB - 1, b + 1); k++) ref = Math.max(ref, spec[(f - 2) * NB + k]);
+      const d = Math.max(0, spec[f * NB + b] - ref);
+      sum += d; weighted += d * b;
+      if (edges[b] * SR / N < 200) low[f] += d;
+    }
+    onset[f] = sum;
+    tone[f] = sum ? weighted / sum : 0;
+  }
+  normalize(onset); normalize(low);
+  progress(1); await new Promise(r => setTimeout(r));
+
+  // разделение (HPSS): то, что тянется во времени, — мелодия/вокал; то, что бьёт по всем частотам, — ударные
+  const mag = Float32Array.from(spec, v => Math.expm1(v));
+  const drumSpec = new Float32Array(frames * NB), melSpec = new Float32Array(frames * NB);
+  const med = a => a.sort()[a.length >> 1];
+  const tw = new Float32Array(17);
+  for (let f = 0; f < frames; f++) {
+    for (let b = 0; b < NB; b++) {
+      for (let k = -8; k <= 8; k++) tw[k + 8] = mag[Math.max(0, Math.min(frames - 1, f + k)) * NB + b];
+      const h = med(tw) ** 2;
+      const pr = med(mag.slice(f * NB + Math.max(0, b - 3), f * NB + Math.min(NB, b + 4))) ** 2;
+      const m = mag[f * NB + b], mask = pr / (h + pr + 1e-9), hz = edges[b] * SR / N;
+      drumSpec[f * NB + b] = Math.log1p(m * mask);
+      melSpec[f * NB + b] = hz > 150 && hz < 4500 ? Math.log1p(m * (1 - mask)) : 0;
+    }
+    if (f % 3000 === 0) await new Promise(r => setTimeout(r));
+  }
+  const fluxOf = src => {
+    const out = new Float32Array(frames), pitch = new Float32Array(frames);
+    for (let f = 2; f < frames; f++) {
+      let sum = 0, weighted = 0;
+      for (let b = 0; b < NB; b++) {
+        let ref = 0;
+        for (let k = Math.max(0, b - 1); k <= Math.min(NB - 1, b + 1); k++) ref = Math.max(ref, src[(f - 2) * NB + k]);
+        const d = Math.max(0, src[f * NB + b] - ref);
+        sum += d; weighted += d * b;
+      }
+      out[f] = sum; pitch[f] = sum ? weighted / sum : 0;
+    }
+    normalize(out);
+    return { onset: out, tone: pitch };
+  };
+  const drums = fluxOf(drumSpec), melody = fluxOf(melSpec);
+  const { beats, bpm } = findBeats(onset, step);
+
+  return { data, spec, energy, onset, low, tone, drums, melody, beats, bpm, factor: 1, step, duration: buf.duration };
+}
+
+/* сетка из долей: 0 — доля, 1 — половина, 2 — четверть. factor — ручная правка темпа ×2 / ÷2 */
+function makeGrid(ft) {
+  let beats = ft.beats.map(i => i * ft.step);
+  if (ft.factor === 2) beats = beats.flatMap((t, i) => i + 1 < beats.length ? [t, (t + beats[i + 1]) / 2] : [t]);
+  if (ft.factor === .5) beats = beats.filter((_, i) => i % 2 === 0);
+  const grid = [];
+  for (let i = 0; i + 1 < beats.length; i++) {
+    const a = beats[i], len = beats[i + 1] - a;
+    [0, 2, 1, 2].forEach((level, q) => grid.push({ t: a + len * q / 4, level }));
+  }
+  if (beats.length) grid.push({ t: beats[beats.length - 1], level: 0 });
+  return grid;
+}
+
+/* точный момент атаки: самый резкий рост громкости рядом с пиком */
+function refine(data, t) {
+  const size = 64, rms = a => {
+    let s = 0;
+    for (let i = Math.max(0, a); i < a + size && i < data.length; i++) s += data[i] * data[i];
+    return Math.sqrt(s / size);
+  };
+  const from = Math.round((t - .03) * SR), to = Math.round((t + .04) * SR);
+  let best = 0, at = t, prev = rms(from - size);
+  for (let a = from; a < to; a += size / 2) {
+    const cur = rms(a), rise = cur - prev;
+    if (rise > best) { best = rise; at = (a + size / 2) / SR; }
+    prev = rms(a - size / 2);
+  }
+  return best > .02 ? at : t;
+}
+
+/* насколько насыщено это место трека: 0 — тихий куплет, 1 — припев */
+function intensity(ft) {
+  const R = Math.round(3 / ft.step), n = ft.energy.length;
+  const sum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) sum[i + 1] = sum[i] + ft.energy[i] + ft.onset[i] * .08;
+  const local = Float32Array.from({ length: n }, (_, i) => {
+    const a = Math.max(0, i - R), b = Math.min(n, i + R);
+    return (sum[b] - sum[a]) / (b - a);
+  });
+  const sorted = Float32Array.from(local).sort();
+  const lo = sorted[Math.floor(n * .1)], hi = sorted[Math.floor(n * .9)];
+  return Float32Array.from(local, v => hi - lo > .01 ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5);
+}
+
+function generateNotes(ft, d, count = 4, focus = 'all') {
+  const { energy, low, spec, step, data } = ft;
+  let { onset, tone } = focus === 'drums' ? ft.drums : focus === 'melody' ? ft.melody : ft;
+  const ai = focus !== 'drums' && $('ai').checked ? ft.ai : null;
+  if (ai) {
+    tone = ai.tone;
+    onset = focus === 'melody' ? ai.onset : Float32Array.from(ai.onset, (v, i) => Math.max(v, ft.drums.onset[i]));
+  }
+  const grid = makeGrid(ft), heat = intensity(ft);
+  const beatLen = ft.bpm ? 60 / (ft.bpm * ft.factor) : 0;
+  const n = onset.length, R = Math.round(.5 / step);
+  const peaks = [];
+  let g = 0;
+  // ритм повторяется: сильный удар на том же месте соседних тактов подтверждает слабый здесь
+  const beat = beatLen / step;
+  const support = i => {
+    if (!beat) return 0;
+    const v = [-8, -4, 4, 8].map(k => {
+      const c = Math.round(i + k * beat);
+      let m = 0;
+      for (let j = c - 3; j <= c + 3; j++) if (j >= 0 && j < n) m = Math.max(m, onset[j]);
+      return m;
+    }).sort((a, b) => a - b);
+    return (v[1] + v[2]) / 2;
+  };
+  for (let i = 0; i < n; i++) {
+    const v = onset[i];
+    if (v < d.floor * .6 || energy[i] < .006) continue;
+    let isMax = true;
+    for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++) {
+      if (onset[j] > v || (onset[j] === v && j < i)) { isMax = false; break; }
+    }
+    if (!isMax) continue;
+    const around = Array.from(onset.subarray(Math.max(0, i - R), Math.min(n, i + R))).sort((a, b) => a - b);
+    const median = around[around.length >> 1];
+    let mean = 0;
+    for (const a of around) mean += a / around.length;
+    const repeat = support(i), ease = repeat > d.floor * 2 ? .6 : 1;
+    const calm = 1.45 - .75 * heat[i];                 // в куплете реже, в припеве чаще
+    if (v < d.floor * ease * calm || v < median + (d.k * .12 + (mean - median) * d.k) * ease * calm) continue;
+    const t = i * step;
+    while (g + 1 < grid.length && Math.abs(grid[g + 1].t - t) <= Math.abs(grid[g].t - t)) g++;
+    const level = grid[g] && Math.abs(grid[g].t - t) < .06 ? grid[g].level : 3;
+    if (level > d.level && v < .85) continue;       // вне сетки берём только яркие удары
+    peaks.push({ i, time: t, s: v * [1.6, 1.25, 1, .8][level] + low[i] * .2 + Math.min(v, repeat) * .4 });
+  }
+  const taken = [];
+  for (const p of [...peaks].sort((a, b) => b.s - a.s)) {
+    const gap = d.gap * (1.3 - .45 * heat[p.i]);
+    if (!taken.some(q => Math.abs(q.time - p.time) < gap)) taken.push(p);
+  }
+  taken.sort((a, b) => a.time - b.time);
+  if (focus !== 'melody') for (const p of taken) p.time = refine(data, p.time);
+
+  // высота звука новой ноты: дорожка зависит от того, выше она или ниже соседних
+  const pitch = taken.map(p => (tone[p.i] + tone[Math.min(n - 1, p.i + 1)]) / 2);
+  const level = (f, b) => spec[f * NB + b];
+  const result = [];
+  let last = -1, lastPitch = 0;
+  taken.forEach((p, i) => {
+    const near = pitch.slice(Math.max(0, i - 16), i + 16);
+    const below = near.filter(v => v < pitch[i] - .5).length, same = near.filter(v => Math.abs(v - pitch[i]) <= .5).length;
+    let lane = Math.min(count - 1, Math.floor((below + same * ((i % 4) / 4 + .125)) / near.length * count));
+    if (count === 2) {
+      // не больше трёх подряд под один палец
+      const tail = result.slice(-3);
+      if (tail.length === 3 && tail.every(q => q.lane === lane)) lane ^= 1;
+    } else if (lane === last) {
+      const dir = pitch[i] >= lastPitch ? 1 : -1;
+      lane = lane + dir >= 0 && lane + dir <= 3 ? lane + dir : lane - dir;
+    }
+    const next = taken[i + 1] ? taken[i + 1].time : ft.duration;
+    const room = next - p.time;
+    // длинная плитка: те же частоты продолжают звучать
+    let hold = 0;
+    if (ai && ai.dur[p.i] >= .45 && room >= .65) {
+      hold = Math.min(ai.dur[p.i], room - .25, 1.8);
+    } else if (!ai && room >= .65) {
+      const a = Math.min(n - 1, p.i + 6);
+      const main = [...Array(NB).keys()].sort((x, y) => level(a, y) - level(a, x)).slice(0, 4);
+      const start = main.reduce((s, b) => s + level(a, b), 0);
+      let f = a;
+      while (f + 1 < n && (f - p.i) * step < 2 && main.reduce((s, b) => s + level(f + 1, b), 0) > start * .7 && energy[f + 1] > .015) f++;
+      const length = Math.min((f - p.i) * step, room - .25, 1.8);
+      if (start > 2 && length >= .45) hold = length;
+    }
+    result.push({ time: p.time, lane, hold, len: hold || Math.min(room * .6, .09), done: false });
+    last = lane; lastPitch = pitch[i];
+  });
+  return result;
+}
+
+/* ---------- нейросеть Basic Pitch (Spotify): звук → ноты ---------- */
+const AI_LIB = 'https://esm.sh/@spotify/basic-pitch@1.0.1';
+const AI_MODEL = 'https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/model/model.json';
+let aiModule = null, aiNet = null, aiBusy = null, aiError = false;
+
+async function neuralNotes(ft, progress) {
+  if (!aiModule) {
+    let timer;
+    aiModule = await Promise.race([import(AI_LIB), new Promise((_, fail) => timer = setTimeout(() => fail(new Error('timeout')), 30000))]);
+    clearTimeout(timer);
+  }
+  aiNet = aiNet || new aiModule.BasicPitch(AI_MODEL);
+  const frames = [], onsets = [];
+  await aiNet.evaluateModel(ft.data, (f, o) => { frames.push(...f); onsets.push(...o); }, progress);
+  return aiModule.noteFramesToTime(aiModule.outputToNotesPoly(frames, onsets, .5, .3, 8));
+}
+
+/* ноты нейросети превращаются в тот же вид сигнала, что и обычный анализ */
+function aiSignal(ft, list) {
+  const n = ft.onset.length, onset = new Float32Array(n), tone = new Float32Array(n), dur = new Float32Array(n), top = new Float32Array(n);
+  for (const q of list) {
+    const i = Math.round(q.startTimeSeconds / ft.step);
+    if (i < 0 || i >= n) continue;
+    onset[i] += q.amplitude;
+    if (q.amplitude > top[i]) { top[i] = q.amplitude; tone[i] = q.pitchMidi; dur[i] = q.durationSeconds; }
+  }
+  normalize(onset);
+  for (let i = 1; i < n; i++) if (!top[i]) tone[i] = tone[i - 1];
+  return { onset, tone, dur };
+}
+
+async function runNeural() {
+  const ft = features, token = loadToken;
+  if (!ft || !$('ai').checked || ft.ai || aiBusy === ft) return;
+  aiBusy = ft; aiError = false;
+  const lock = on => ['start', 'demo', 'record', 'openEditor', 'openPractice', 'duel'].forEach(id => $(id).disabled = on);
+  lock(true);
+  $('status').textContent = '🧠 Загружаю нейросеть…';
+  try {
+    const list = await neuralNotes(ft, p => {
+      if (token === loadToken) $('status').textContent = `🧠 Нейросеть слушает трек… ${Math.round(p * 100)}%`;
+    });
+    if (!list.length) throw new Error('no notes');
+    ft.ai = aiSignal(ft, list);
+    if (token === loadToken) libPut(current, ft);
+  } catch (e) {
+    console.warn(e);
+    aiError = true;
+    aiNet = null;
+  }
+  aiBusy = null;
+  if (token !== loadToken) return;
+  lock(false);
+  showCount();
+}
+
+async function loadFile(file) {
+  const token = ++loadToken;
+  initAudio();
+  buffer = features = null;
+  $('start').disabled = $('demo').disabled = $('record').disabled = $('openEditor').disabled = $('openPractice').disabled = $('duel').disabled = true;
+  $('fileLabel').textContent = '🎵 ' + file.name;
+  $('status').textContent = 'Декодирую файл…';
+  try {
+    const saved = await libGet(trackId(file));
+    const data = await file.arrayBuffer();
+    const decoded = await new Promise((ok, fail) => actx.decodeAudioData(data, ok, fail));
+    if (token !== loadToken) return;
+    $('status').textContent = 'Анализирую ритм…';
+    const ft = saved && saved.version === 1 ? { ...saved.features, factor: 1 } : await analyze(decoded, p => {
+      if (token === loadToken) $('status').textContent = `Анализирую ритм… ${Math.round(p * 100)}%`;
+    });
+    if (token !== loadToken) return;
+    buffer = decoded; features = ft; trackName = file.name; current = file;
+    libPut(file, ft);
+    $('start').disabled = false;
+    showCount();
+    runNeural();
+  } catch (e) {
+    console.error(e);
+    if (token === loadToken) $('status').textContent = 'Не удалось прочитать файл. Попробуйте MP3 или WAV.';
+  }
+}
+function buildChart() {
+  const d = DIFF[difficulty], k = $('dens').value / 100;
+  const mine = $('useMine').checked && loadMap();
+  if (mine) return mine.map(([time, lane, hold]) => ({ time, lane, hold, len: hold || .09, done: false }));
+  return generateNotes(features, { ...d, k: d.k / k, floor: d.floor / k, gap: d.gap / Math.sqrt(k) }, lanes, focusOn);
+}
+const mapKey = () => `neonMap:${trackName}:${Math.round(buffer.duration)}:${lanes}`;
+let memoryMaps = {};
+function loadMap() {
+  try { return memoryMaps[mapKey()] || JSON.parse(localStorage.getItem(mapKey())); } catch (e) { return null; }
+}
+function showCount() {
+  if (!features) return;
+  $('demo').disabled = $('record').disabled = $('openEditor').disabled = $('openPractice').disabled = $('duel').disabled = false;
+  $('deleteMap').classList.toggle('hidden', !loadMap());
+  syncUI();
+  const own = $('useMine').checked && loadMap();
+  const c = buildChart().length;
+  const m = Math.floor(buffer.duration / 60), s = String(Math.floor(buffer.duration % 60)).padStart(2, '0');
+  $('status').textContent = `Готово: ${m}:${s}, нот: ${c}` + (own ? ' (ваша карта)' : '') + (!own && $('ai').checked ? (features.ai ? ' 🧠' : '') : '') + (own ? '' : features.bpm ? `, ~${Math.round(features.bpm * features.factor)} BPM` : '') + (!own && $('ai').checked && aiError ? '. Нейросеть не загрузилась, работает обычный алгоритм' : '');
+}
+
+/* ---------- ход игры ---------- */
+let sources = [], loops = 1, chart = [], endless = false;
+function stopSource() {
+  for (const src of sources) {
+    try { src.stop(); } catch (e) {}
+    src.disconnect();
+  }
+  sources = [];
+}
+function playAt(when, from = 0, speed = 1, length) {
+  const src = actx.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = speed;
+  src.connect(gain);
+  if (length) src.start(when, from, length); else src.start(when, from);
+  sources.push(src);
+}
+function tapSound(lane, when) {
+  const o = actx.createOscillator(), v = actx.createGain(), t = when || actx.currentTime;
+  o.type = 'triangle';
+  o.frequency.value = [523, 659, 784, 1047][lane];
+  v.gain.setValueAtTime(.18, t);
+  v.gain.exponentialRampToValueAtTime(.001, t + .12);
+  o.connect(v); v.connect(gain);
+  sources.push(o);
+  o.start(t); o.stop(t + .13);
+}
+function show(id) {
+  ['menu', 'settings', 'library', 'calib', 'practice', 'editor', 'pause', 'results'].forEach(s => $(s).classList.toggle('hidden', s !== id));
+  $('pauseBtn').classList.toggle('hidden', id !== null);
+}
+async function startGame(as = 'play') {
+  if (!buffer) return;
+  leaveDuel();
+  mode = as;
+  let list = [];
+  if (mode === 'duel') {
+    const own = lanes;
+    lanes = 2;
+    list = buildChart().flatMap(n => [{ ...n, player: 0 }, { ...n, lane: n.lane + 2, player: 1 }]);
+    lanes = own;
+  } else if (mode !== 'rec') list = buildChart();
+  if (!list.length && mode !== 'rec') { $('status').textContent = 'В треке не найдено ударов. Выберите другой или сложность выше.'; return; }
+  if (document.activeElement) document.activeElement.blur();
+  state = 'starting';
+  stopSource();
+  await actx.resume();
+  if (mode === 'duel') { ownLanes = lanes; lanes = 4; }
+  chart = list;
+  notes = list.map(n => ({ ...n }));
+  taps = 0;
+  loops = 1;
+  endless = mode === 'play' && $('endless').checked;
+  rate = mode === 'practice' ? practice.rate : 1;
+  if (mode === 'practice') notes = notes.filter(n => n.time >= practice.from && n.time < practice.to);
+  clicked = 0;
+  $('saveMap').classList.toggle('hidden', mode !== 'rec');
+  nextMiss = 0;
+  g = { score: 0, combo: 0, maxCombo: 0, stars: 0, dead: null, c: { perfect: 0, great: 0, good: 0, miss: 0 }, errors: [], log: [], duel: [0, 1].map(() => ({ score: 0, combo: 0, max: 0, hit: 0, miss: 0 })) };
+  particles = []; popup = null;
+  held.forEach(h => h.clear());
+  if (mode === 'practice') {
+    startAt = actx.currentTime + 2;
+    playAt(startAt, practice.from, rate, practice.to - practice.from);
+    endTime = practice.to + .3;
+  } else {
+    startAt = actx.currentTime + LEAD;
+    playAt(startAt);
+    endTime = buffer.duration + .5;
+  }
+  lastCtx = -1;
+  state = 'playing';
+  show(null);
+}
+/* позиция в треке по часам AudioContext с учётом offset */
+let lastCtx = -1, lastPerf = 0;
+function songTime() {
+  const c = actx.currentTime, p = performance.now();
+  if (c !== lastCtx) { lastCtx = c; lastPerf = p; }
+  const smooth = actx.state === 'running' ? Math.min((p - lastPerf) / 1000, .02) : 0;
+  const real = c + smooth - startAt - $('off').value / 1000;
+  return mode === 'practice' ? practice.from + real * rate : real;
+}
+function pauseGame() {
+  if (state !== 'playing' && state !== 'resuming') return;
+  state = 'paused';
+  actx.suspend();
+  held.forEach(h => h.clear());
+  syncUI();
+  show('pause');
+}
+function resumeGame() {
+  if (state !== 'paused') return;
+  if (document.activeElement) document.activeElement.blur();
+  state = 'resuming';
+  resumeAt = performance.now() + 3000;
+  show(null);
+}
+function toMenu() {
+  leaveDuel();
+  state = 'menu';
+  stopSource();
+  syncUI(); showCount();
+  show('menu');
+}
+function accuracy() {
+  const c = g.c, total = c.perfect + c.great + c.good + c.miss;
+  return total ? (c.perfect * 100 + c.great * 70 + c.good * 40) / total : 100;
+}
+function finish(failed) {
+  state = 'results';
+  stopSource();
+  $('review').classList.add('hidden');
+  $('applyOff').classList.add('hidden');
+  if (mode === 'duel') return duelResults();
+  if (!failed) g.stars = 3;
+  $('resTitle').textContent = (failed ? 'Мимо! ' : 'Трек пройден! ') + '★'.repeat(g.stars) + '☆'.repeat(3 - g.stars);
+  const key = `neonTiles:v3:${endless ? 'endless:' : ''}${trackName}:${difficulty}:${lanes}:${$('dens').value}`;
+  let best = 0;
+  try { best = +localStorage.getItem(key) || 0; if (g.score > best) localStorage.setItem(key, g.score); } catch (e) {}
+  $('resTrack').textContent = trackName + (g.score > best ? ' · Новый рекорд!' : ` · Рекорд: ${best}`);
+  const items = [['Счёт', g.score], ['Точность', accuracy().toFixed(1) + '%'], ['Макс. комбо', g.maxCombo], ['Нот в треке', chart.length],
+    ['Perfect', g.c.perfect], ['Great', g.c.great], ['Good', g.c.good], ['Miss', g.c.miss]];
+  $('stats').innerHTML = items.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join('');
+  const btn = $('applyOff');
+  btn.classList.add('hidden');
+  $('timing').textContent = '';
+  if (g.errors.length >= 10) {
+    const sorted = [...g.errors].sort((a, b) => a - b);
+    const med = Math.round(sorted[sorted.length >> 1] * 1000);
+    $('timing').textContent = Math.abs(med) < 10 ? 'Тайминг отличный.' : `Обычно вы нажимаете на ${Math.abs(med)} мс ${med > 0 ? 'позже' : 'раньше'}.`;
+    if (Math.abs(med) >= 15) {
+      const next = Math.max(-300, Math.min(300, Math.round((+$('off').value + med) / 5) * 5));
+      btn.textContent = `Установить offset ${next} мс`;
+      btn.onclick = () => { $('off').value = next; saveSettings(); syncUI(); btn.classList.add('hidden'); };
+      btn.classList.remove('hidden');
+    }
+  }
+  show('results');
+  review(failed);
+}
+
+function judge(kind, lane) {
+  if (kind === 'miss' || kind === 'good') g.log.push({ time: songTime(), bad: kind === 'miss' ? 3 : 1 });
+  if (mode === 'duel') {
+    const who = g.duel[lane >> 1];
+    if (kind === 'miss') { who.miss++; who.combo = 0; }
+    else {
+      who.hit++; who.combo++;
+      who.max = Math.max(who.max, who.combo);
+      who.score += Math.round({ perfect: 3, great: 2, good: 1 }[kind] * (1 + Math.min(who.combo, 50) / 50) * 10);
+      burst(lane, kind);
+    }
+    popup = { text: kind.toUpperCase(), color: kind === 'miss' ? '#ff4466' : '#ffe95e', born: performance.now(), x: (lane >> 1) ? .7 : .3 };
+    return;
+  }
+  g.c[kind]++;
+  if (kind === 'miss') {
+    g.combo = 0;
+  } else {
+    g.combo++;
+    if (g.combo === 25 || g.combo % 50 === 0) { party = performance.now(); partyCombo = g.combo; }
+    g.maxCombo = Math.max(g.maxCombo, g.combo);
+    g.score += Math.round({ perfect: 3, great: 2, good: 1 }[kind] * (1 + Math.min(g.combo, 50) / 50) * 10);
+    burst(lane, kind);
+  }
+  popup = { text: kind.toUpperCase() + (kind === 'miss' ? '' : '!'), color: { perfect: '#ffe95e', great: '#2ee6ff', good: '#b6ff3a', miss: '#ff4466' }[kind], born: performance.now() };
+}
+/* ошибка: красная мигающая плитка, музыка стоп, затем статистика */
+function fail(note, lane) {
+  judge('miss', lane);
+  if ($('noFail').checked || mode === 'practice' || mode === 'duel') return;
+  g.dead = { note, lane, t: songTime(), born: performance.now() };
+  state = 'dying';
+  stopSource();
+  if (navigator.vibrate) navigator.vibrate(200);
+}
+function press(lane, id) {
+  flash[lane] = 1;
+  if (state !== 'playing' || mode === 'demo') return;
+  const t = songTime();
+  if (mode === 'rec') {
+    if (t < 0) return;
+    notes.push({ time: t, lane, hold: 0, len: .09, done: false, down: id });
+    if ($('tap').checked) tapSound(lane);
+    burst(lane, 'good');
+    return;
+  }
+  while (nextMiss < notes.length && notes[nextMiss].done) nextMiss++;
+  // нажимать можно только самую нижнюю плитку (в дуэли — свою у каждого игрока)
+  let n = notes[nextMiss];
+  if (mode === 'duel') n = notes.slice(nextMiss).find(q => !q.done && q.player === lane >> 1);
+  if (!n || n.time - t > .6 * rate) return;  // во вступлении и паузах не штрафуем
+  if (n.lane !== lane || n.time - t > WIN.early * rate) { fail(null, lane); return; }
+  const err = (t - n.time) / rate;
+  n.done = true;
+  if (n.hold) { n.holder = id; n.paid = 0; }
+  g.errors.push(err);
+  if ($('tap').checked) tapSound(lane);
+  judge(Math.abs(err) <= WIN.perfect ? 'perfect' : Math.abs(err) <= WIN.great ? 'great' : 'good', lane);
+}
+/* запись: нажатие подтягивается к ближайшей атаке в звуке */
+function snap(t) {
+  const { onset, step } = features;
+  let best = -1;
+  for (let i = Math.max(1, Math.round((t - .07) / step)); i <= (t + .07) / step && i < onset.length - 1; i++) {
+    if (onset[i] > .15 && onset[i] >= onset[i - 1] && onset[i] >= onset[i + 1] && (best < 0 || onset[i] > onset[best])) best = i;
+  }
+  return best < 0 ? t : refine(features.data, best * step);
+}
+function saveMap() {
+  const map = notes.map(n => [+snap(n.time).toFixed(3), n.lane, +n.hold.toFixed(2)]).sort((a, b) => a[0] - b[0]);
+  if (map.length) {
+    memoryMaps[mapKey()] = map;
+    try { localStorage.setItem(mapKey(), JSON.stringify(map)); } catch (e) {}
+    $('useMine').checked = true;
+  }
+  toMenu();
+}
+function update() {
+  const t = songTime();
+  if (mode === 'rec') {
+    for (const n of notes) {
+      if (n.down === undefined) continue;
+      const length = t - n.time;
+      if (length > .4) n.hold = n.len = length;
+      if (!held[n.lane].has(n.down)) delete n.down;
+    }
+    if (t >= endTime) saveMap();
+    return;
+  }
+  if (mode === 'demo') {
+    // щелчки планируются заранее по часам AudioContext, поэтому звучат точно
+    while (clicked < notes.length && notes[clicked].time - t < .25) {
+      const n = notes[clicked++];
+      tapSound(n.lane, startAt + n.time);
+    }
+    for (const n of notes) {
+      if (!n.done && t >= n.time) {
+        n.done = true;
+        if (n.hold) { n.holder = 'demo'; n.paid = 0; held[n.lane].add('demo'); }
+        burst(n.lane, 'great');
+      }
+      if (n.done && n.holder === 'demo' && t >= n.time + n.hold) { held[n.lane].delete('demo'); delete n.holder; }
+    }
+    if (t >= endTime) toMenu();
+    return;
+  }
+  for (const n of notes) {
+    if (n.holder === undefined) continue;
+    const part = Math.max(0, Math.min(1, (t - n.time) / n.hold));
+    const pay = Math.floor(part * n.hold * 10);       // бонус за удержание
+    (mode === 'duel' ? g.duel[n.player] : g).score += (pay - n.paid) * 5;
+    n.paid = pay;
+    if (part >= 1 || !held[n.lane].has(n.holder)) {
+      if (part >= .9) burst(n.lane, 'perfect');
+      n.released = part;
+      delete n.holder;
+    }
+  }
+  while (nextMiss < notes.length) {
+    const n = notes[nextMiss];
+    if (!n.done) {
+      if (t - n.time <= WIN.late * rate) break;
+      n.done = n.missed = true;
+      fail(n, n.lane);
+      if (state !== 'playing') return;
+    }
+    nextMiss++;
+  }
+  if (endless && t > loops * buffer.duration - 4) {   // следующий круг заранее, без щели
+    const shift = loops * buffer.duration;
+    playAt(startAt + shift);
+    notes.push(...chart.map(n => ({ ...n, time: n.time + shift })));
+    loops++;
+  }
+  const progress = t / buffer.duration;
+  g.stars = progress >= .98 ? 3 : progress >= .66 ? 2 : progress >= .33 ? 1 : 0;
+  if (!endless && t >= endTime) { if (mode === 'practice') startGame('practice'); else finish(false); }
+}
+
+/* ---------- отрисовка: перспектива и фоны ---------- */
+const canvas = $('game'), ctx = canvas.getContext('2d');
+let W, H, horizon, hitY, roadW, taps = 0;
+const FAR = 1.6, PERSP = 4;
+const THEMES = {
+  arcade: { sky: ['#0b0220', '#2a0a55'], ground: '#0d0426', road: ['#241048', '#2d1558'], edge: '#36f5ff', grid: '#ff2ec8', prop: 'cabinet' },
+  city:   { sky: ['#02040f', '#14264d'], ground: '#060a18', road: ['#111a30', '#16213b'], edge: '#ffd45e', grid: '#24406e', prop: 'tower' },
+  space:  { sky: ['#000005', '#170b33'], ground: null,      road: ['#12122a', '#181836'], edge: '#b48cff', grid: null,      prop: 'planet' },
+  forest: { sky: ['#030a1c', '#123a4a'], ground: '#06201c', road: ['#1c2b38', '#22333f'], edge: '#8dffc4', grid: null,      prop: 'pine' },
+  desert: { sky: ['#3b1c5a', '#ff9a5a'], ground: '#a85a32', road: ['#d9a066', '#e6b177'], edge: '#fff0b0', grid: null,      prop: 'cactus' }
+};
+const rnd = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  horizon = H * .3;
+  hitY = H * .77;
+  roadW = Math.min(W * .9, H * .6, 560);
+}
+/* u — сколько пути до линии удара: 0 у игрока, 1 вдали; x — от -0.5 до 0.5 по ширине дороги */
+const scale = u => 1 / (1 + PERSP * Math.max(u, -.2));
+const project = (x, u) => { const k = scale(u); return [W / 2 + x * roadW * k, horizon + (hitY - horizon) * k, k]; };
+const laneX = i => (i + .5) / lanes - .5;
+const colorOf = i => lanes === 2 ? ['#ff2e55', '#2ee6ff'][i] : COLORS[i];
+
+function poly(points, fill, stroke, width = 1) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
+}
+function rect(x, y, w, h, color) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
+function disc(x, y, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+
+/* декорации вдоль дороги; (x, y) — точка на земле, z — размер */
+const PROPS = {
+  cabinet(x, y, z, r) {
+    const c = ['#ff3d9a', '#3d8bff', '#8b3dff'][r * 3 | 0];
+    rect(x - z * .3, y - z, z * .6, z, c);
+    rect(x - z * .22, y - z * .84, z * .44, z * .34, '#08041a');
+    for (let i = 0; i < 6; i++) rect(x - z * .17 + (i % 3) * z * .13, y - z * .79 + (i / 3 | 0) * z * .13, z * .07, z * .07, '#7dffb0');
+    rect(x - z * .34, y - z * .42, z * .68, z * .08, '#ffd45e');
+  },
+  tower(x, y, z, r) {
+    const h = z * (1.2 + r * 1.3);
+    rect(x - z * .3, y - h, z * .6, h, '#0b1228');
+    for (let i = 0; i < 24; i++) {
+      if (rnd(i + r * 99) < .55) rect(x - z * .23 + (i % 3) * z * .18, y - h + z * .1 + (i / 3 | 0) * h / 9.5, z * .09, z * .08, '#ffd98a');
+    }
+    rect(x - z * .3, y - h, z * .6, z * .035, r > .5 ? '#36f5ff' : '#ff2ec8');
+  },
+  planet(x, y, z, r) {
+    const cy = y - z * (.3 + r), c = ['#ff7a59', '#59c3ff', '#c77dff', '#ffd166'][r * 40 % 4 | 0];
+    disc(x, cy, z * .28, c);
+    disc(x + z * .08, cy + z * .06, z * .2, 'rgba(0,0,20,.35)');
+    if (r > .5) {
+      ctx.strokeStyle = '#e8ddff99'; ctx.lineWidth = z * .035;
+      ctx.beginPath(); ctx.ellipse(x, cy, z * .48, z * .11, -.3, 0, Math.PI * 2); ctx.stroke();
+    }
+  },
+  pine(x, y, z, r) {
+    const h = z * (.9 + r * .7);
+    rect(x - z * .04, y - h * .2, z * .08, h * .2, '#3b2a22');
+    for (let i = 0; i < 3; i++) {
+      const b = y - h * (.15 + i * .22), w = z * (.38 - i * .08);
+      poly([[x - w, b], [x, b - h * .42], [x + w, b]], ['#0f4a3a', '#136048', '#1a7558'][i]);
+    }
+    disc(x + Math.sin(performance.now() / 500 + r * 20) * z * .4, y - h * r, Math.max(1, z * .02), '#eaff7a');
+  },
+  cactus(x, y, z, r) {
+    if (r > .65) {
+      poly([[x - z * .8, y], [x, y - z * 1.1], [x + z * .8, y]], '#e0a04e');
+      poly([[x, y - z * 1.1], [x + z * .8, y], [x + z * .2, y]], '#b8763a');
+      return;
+    }
+    const c = '#2f7d52';
+    rect(x - z * .07, y - z, z * .14, z, c);
+    rect(x - z * .3, y - z * .65, z * .25, z * .1, c); rect(x - z * .3, y - z * .85, z * .1, z * .3, c);
+    rect(x + z * .05, y - z * .5, z * .25, z * .1, c); rect(x + z * .2, y - z * .75, z * .1, z * .35, c);
+  }
+};
+
+function drawSky(name, t) {
+  const th = THEMES[name];
+  const grad = ctx.createLinearGradient(0, 0, 0, horizon);
+  grad.addColorStop(0, th.sky[0]);
+  grad.addColorStop(1, th.sky[1]);
+  rect(0, 0, W, H, th.sky[0]);
+  rect(0, 0, W, horizon, grad);
+  if (name !== 'desert') {
+    for (let i = 0; i < (name === 'space' ? 180 : 60); i++) {
+      const size = rnd(i + 7) * 2;
+      rect(rnd(i) * W, rnd(i + 500) * (name === 'space' ? H : horizon), size, size, `rgba(255,255,255,${.35 + .35 * Math.sin(t * 2 + i)})`);
+    }
+  }
+  if (name === 'arcade') {
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) {
+      if ((r + c + (t * 2 | 0)) % 4) rect(W / 2 - 100 + c * 23, horizon - 110 + r * 20 + Math.sin(t * 3) * 4, 13, 10, ['#ff5ec4', '#ffd45e', '#5ee8ff', '#7dffb0'][r]);
+    }
+  } else if (name === 'city') {
+    for (let i = 0; i < 22; i++) {
+      const w = W / 18, h = 25 + rnd(i + 3) * horizon * .5;
+      rect(i * w * .85, horizon - h, w, h, '#0a1024');
+      for (let k = 0; k < 8; k++) if (rnd(i * 17 + k) < .35) rect(i * w * .85 + 4 + (k % 2) * w * .4, horizon - h + 6 + (k >> 1) * 10, 3, 4, '#ffd98a');
+    }
+  } else if (name === 'space') {
+    const glow = ctx.createRadialGradient(W / 2, horizon, 0, W / 2, horizon, W * .6);
+    glow.addColorStop(0, '#b45cff88'); glow.addColorStop(1, '#b45cff00');
+    rect(0, 0, W, H, glow);
+  } else if (name === 'forest') {
+    disc(W * .75, horizon * .55, 30, '#f4f8ff');
+    disc(W * .75 - 9, horizon * .55 - 7, 7, '#cfd9ee');
+    for (let i = 0; i < 30; i++) {
+      const x = i * W / 28, h = 25 + rnd(i) * 45;
+      poly([[x - 16, horizon], [x, horizon - h], [x + 16, horizon]], '#082a28');
+    }
+  } else {
+    disc(W / 2, horizon, Math.min(W, H) * .16, '#ffe27a');
+    for (let i = 0; i < 5; i++) rect(0, horizon - 8 - i * 11, W, 2 + (4 - i) * .6, '#ff9a5a');
+    poly([[0, horizon], [W * .18, horizon - 60], [W * .4, horizon]], '#7a3b4a');
+    poly([[W * .62, horizon], [W * .85, horizon - 45], [W, horizon - 10], [W, horizon]], '#7a3b4a');
+  }
+  if (th.ground) rect(0, horizon, W, H - horizon, th.ground);
+}
+
+function drawScene(name, t, pulse) {
+  const th = THEMES[name];
+  drawSky(name, t);
+  const roll = t / 1.5;
+  if (th.grid) {                              // бегущая сетка по земле
+    ctx.lineWidth = 1; ctx.strokeStyle = th.grid + '66';
+    for (let i = 0; i < 16; i++) {
+      const u = (i - roll * 6 % 1) * .14;
+      const y = project(0, u)[1];
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+  }
+  const half = .56, near = -.2;
+  poly([project(-half, FAR), project(half, FAR), project(half, near), project(-half, near)], th.road[0]);
+  for (let i = 0; i < 24; i++) {              // полосы покрытия создают ощущение движения
+    const a = (i - roll * 8 % 1) * .09, b = a + .045;
+    if (i % 1 === 0) poly([project(-half, b), project(half, b), project(half, a), project(-half, a)], th.road[1]);
+  }
+  const edge = (x, color, width) => {
+    const [x1, y1] = project(x, FAR), [x2, y2] = project(x, near);
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+  edge(-half, th.edge, 3 + pulse * 3); edge(half, th.edge, 3 + pulse * 3);
+  for (let i = 1; i < lanes; i++) edge(i / lanes - .5, 'rgba(255,255,255,.18)', 1);
+
+  // декорации и арки: от дальних к ближним
+  const spacing = .3, offset = roll * 3, first = Math.floor(offset);
+  for (let i = 6; i >= 0; i--) {
+    const u = (i + 1 - (offset - first)) * spacing - .15, id = first + i + 1;
+    const [, y, k] = project(0, u);
+    ctx.globalAlpha = Math.max(0, Math.min(1, (FAR + .3 - u) * 2));
+    if (id % 3 === 0 && u > .2) {
+      const w = roadW * .66 * k, h = roadW * .75 * k;
+      ctx.strokeStyle = th.edge; ctx.lineWidth = Math.max(1, 6 * k);
+      ctx.beginPath(); ctx.moveTo(W / 2 - w, y); ctx.lineTo(W / 2 - w, y - h); ctx.lineTo(W / 2, y - h - w * .25);
+      ctx.lineTo(W / 2 + w, y - h); ctx.lineTo(W / 2 + w, y); ctx.stroke();
+    }
+    for (const side of [-1, 1]) {
+      const r = rnd(id * 2 + side);
+      PROPS[th.prop](W / 2 + side * roadW * (.85 + r * .25) * k, y, roadW * .55 * k * (1 + pulse * .25), r);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+/* объёмный блок на дороге между u0 (ближний край) и u1 */
+function slab(lane, u0, u1, color, lift) {
+  const x0 = laneX(lane) - .4 / lanes, x1 = laneX(lane) + .4 / lanes;
+  const a = project(x0, u0), b = project(x1, u0), c = project(x1, u1), d = project(x0, u1);
+  const up = p => [p[0], p[1] - lift * roadW * p[2]];
+  poly([a, b, up(b), up(a)], color);
+  poly([a, b, up(b), up(a)], 'rgba(0,0,0,.45)');
+  poly([up(a), up(b), up(c), up(d)], color, '#fff', 1.5 * Math.min(1.3, a[2]) + .3);
+  return [up(a), up(b), up(c), up(d)];
+}
+
+function burst(lane, kind) {
+  const [x] = project(laneX(lane), 0);
+  const count = kind === 'perfect' ? 24 : kind === 'great' ? 16 : 10;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 260;
+    particles.push({ x, y: hitY, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 140, life: 1, color: i % 3 ? colorOf(lane) : '#fff' });
+  }
+  particles.push({ x, y: hitY, ring: true, life: 1, color: colorOf(lane) });
+  taps++;
+}
+function text(str, x, y, size, color, align = 'center') {
+  ctx.font = `800 ${size}px ui-monospace, Consolas, monospace`;
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+
+function drawNotes(t) {
+  if (mode === 'rec') return;
+  const ap = DIFF[difficulty].approach * 1.25 * rate / (1 + .25 * Math.max(0, Math.min(endless ? 4 : 1, t / buffer.duration)));
+  const visible = [];
+  for (const n of notes) {
+    const u = (n.time - t) / ap;
+    if (u > FAR) break;
+    const end = (n.time + n.len - t) / ap;
+    const holding = n.holder !== undefined;
+    if (n.done && !n.missed && !holding && !(g.dead && g.dead.note === n)) continue;
+    if (end > -.2) visible.push([n, holding ? 0 : u, end]);
+  }
+  for (let i = visible.length - 1; i >= 0; i--) {       // дальние рисуются первыми
+    const [n, u, end] = visible[i], color = colorOf(n.lane);
+    if (n.hold) slab(n.lane, u + .05, Math.min(FAR, end), color + '99', .012);
+    if (u > -.2) {
+      const top = slab(n.lane, u, u + .085, color, .055);
+      const cx = (top[0][0] + top[2][0]) / 2, cy = (top[0][1] + top[2][1]) / 2, r = (top[1][0] - top[0][0]) * .07;
+      disc(cx, cy, r * .5, '#fff');
+    }
+  }
+}
+
+function drawHUD(t) {
+  const w = Math.min(W - 24, 380), x = (W - w) / 2;
+  rect(x, 62, w, 52, 'rgba(8,4,24,.85)');
+  ctx.strokeStyle = THEMES[activeTheme].edge; ctx.lineWidth = 1.5; ctx.strokeRect(x, 62, w, 52);
+  const name = trackName.replace(/\.[^.]+$/, '');
+  text(name.length > 30 ? name.slice(0, 29) + '…' : name, x + 12, 82, 13, '#fff', 'left');
+  const bars = 48, progress = t < 0 ? 0 : endless ? (t / buffer.duration) % 1 : Math.min(1, t / buffer.duration);
+  for (let i = 0; i < bars; i++) {
+    const h = 3 + Math.min(16, (features.energy[Math.floor(i / bars * features.energy.length)] || 0) * 70);
+    rect(x + 12 + i * (w - 24) / bars, 102 - h / 2, (w - 24) / bars - 2, h, i / bars <= progress ? THEMES[activeTheme].edge : '#4a4470');
+  }
+  if (mode !== 'duel') text('★'.repeat(g.stars) + '☆'.repeat(3 - g.stars), 14, 36, 24, '#ffe95e', 'left');
+  if (mode === 'duel') {
+    rect(W / 2 - 1, horizon, 2, H - horizon, '#fff8');
+    g.duel.forEach((who, i) => text(`И${i + 1}: ${who.score}` + (who.combo > 1 ? ` ×${who.combo}` : ''), W * (i ? .62 : .32), 140, 18, i ? '#b6ff3a' : '#2ee6ff'));
+  } else text(String(g.score), W / 2, 36, 24, '#fff');
+  const y = hitY + (H - hitY) * .55;
+  ctx.save(); ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+  text(String(taps), W / 2, y + 4, 44, '#fff27a');
+  text('TAPS', W / 2, y + 22, 12, '#fff');
+  if (mode !== 'play') text(mode === 'rec' ? '● ЗАПИСЬ: стучите ритм' : mode === 'practice' ? '🎯 ТРЕНИРОВКА' : mode === 'duel' ? '⚔️ ДУЭЛЬ' : '🎧 ПРОСЛУШИВАНИЕ', W / 2, y - 48, 15, mode === 'rec' ? '#ff4466' : '#fff');
+  if (mode !== 'duel' && g.combo > 1) text('COMBO ×' + g.combo, W / 2, y + 40, 13, '#fff');
+  ctx.restore();
+}
+
+let prev = performance.now(), activeTheme = 'arcade', previousTheme = 'arcade', changedAt = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - prev) / 1000);
+  prev = now;
+  if (state === 'resuming' && performance.now() >= resumeAt) {
+    state = 'playing';
+    lastCtx = -1;
+    actx.resume();
+  }
+  if (state === 'playing') update();
+  if (state === 'dying' && performance.now() - g.dead.born > 1200) finish(true);
+
+  const inGame = ['playing', 'paused', 'resuming', 'dying'].includes(state);
+  const t = inGame ? (g.dead ? g.dead.t : songTime()) : now / 1000;
+
+  let wanted = theme;
+  if (theme === 'auto') {
+    const names = Object.keys(THEMES);
+    wanted = names[Math.floor(Math.max(0, t) / (inGame ? 16 : 4)) % names.length];
+  }
+  if (wanted !== activeTheme) { previousTheme = activeTheme; activeTheme = wanted; changedAt = now; }
+
+  let pulse = 0;
+  if (analyser && inGame) {
+    analyser.getByteFrequencyData(spectrum);
+    pulse = Math.pow((spectrum[0] + spectrum[1]) / 510, 3);
+  }
+  const fade = (now - changedAt) / 700;
+  if (fade < 1) {
+    drawScene(previousTheme, t, pulse);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(W / 2, horizon, Math.hypot(W, H) * fade, 0, Math.PI * 2); ctx.clip();
+    drawScene(activeTheme, t, pulse);
+    ctx.restore();
+  } else drawScene(activeTheme, t, pulse);
+
+  // кнопки у линии удара
+  for (let i = 0; i < lanes; i++) {
+    flash[i] = held[i].size ? 1 : Math.max(0, flash[i] - dt * 5);
+    const c = colorOf(i), x0 = laneX(i) - .42 / lanes, x1 = laneX(i) + .42 / lanes;
+    const pad = [project(x0, -.035), project(x1, -.035), project(x1, .065), project(x0, .065)];
+    poly(pad, `rgba(255,255,255,${.06 + flash[i] * .6})`, c, 4);
+  }
+
+  if (inGame) {
+    drawNotes(t);
+    if (g.dead && Math.floor((now - g.dead.born) / 150) % 2 === 0) {
+      const u = g.dead.note ? 0 : -.02;
+      slab(g.dead.lane, u, u + .1, '#ff0022', .07);
+    }
+  }
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) {
+    if (state !== 'paused') p.life -= dt * (p.ring ? 3 : 1.8);
+    const a = Math.max(0, p.life);
+    ctx.globalAlpha = a;
+    if (p.ring) {
+      ctx.strokeStyle = p.color; ctx.lineWidth = 4 * a;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 30 + (1 - a) * 80, (30 + (1 - a) * 80) * .4, 0, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      if (state !== 'paused') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; }
+      const size = 2 + a * 5;
+      rect(p.x - size / 2, p.y - size / 2, size, size, p.color);
+    }
+  }
+  ctx.restore();
+
+  if (!inGame) return;
+  const age2 = (performance.now() - party) / 1100;
+  if (party && age2 < 1) {
+    rect(0, 0, W, H, `hsla(${age2 * 360},100%,65%,${.28 * (1 - age2)})`);
+    for (let i = 0; i < 40; i++) rect(rnd(i) * W, (rnd(i + 40) * .5 + age2 * (.4 + rnd(i + 80))) * H, 7, 7, `hsla(${i * 37},100%,65%,${1 - age2})`);
+    text(partyCombo + ' COMBO!', W / 2, H * .36, 38, '#fff');
+  }
+  drawHUD(t);
+  if (popup) {
+    const age = (performance.now() - popup.born) / 500;
+    if (age < 1) {
+      ctx.globalAlpha = 1 - age * age;
+      text(popup.text, W * (popup.x || .5), hitY - 110 - age * 25, 30, popup.color);
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (state === 'playing' && actx.currentTime < startAt) text(String(Math.ceil(startAt - actx.currentTime)), W / 2, H / 2, 90, '#fff');
+  if (state === 'resuming') text(String(Math.max(1, Math.ceil((resumeAt - performance.now()) / 1000))), W / 2, H / 2, 90, '#fff');
+}
+
+/* ---------- управление ---------- */
+const laneOfKey = code => { const i = KEYS.indexOf(code); return i < 0 || lanes === 4 ? i : i >> 1; };
+addEventListener('keydown', e => {
+  const lane = laneOfKey(e.code); // e.code работает при любой раскладке
+  if (e.code === 'Escape') {
+    e.preventDefault();
+    if (state === 'settings') return $('closeSettings').click();
+    if (['library', 'calib', 'practice', 'editor'].includes(state)) return document.querySelector('#' + state + ' .back').click();
+    if (state === 'paused') resumeGame(); else pauseGame();
+  } else if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && ['playing', 'paused', 'resuming', 'results', 'dying'].includes(state)) {
+    startGame(mode);
+  } else if (lane >= 0 && !e.repeat) {
+    held[lane].add(e.code);
+    press(lane, e.code);
+  }
+});
+addEventListener('keyup', e => {
+  held.forEach(h => h.delete(e.code));
+});
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const lane = Math.max(0, Math.min(lanes - 1, Math.floor((e.clientX - (W - roadW) / 2) / (roadW / lanes))));
+  held[lane].add(e.pointerId);
+  press(lane, e.pointerId);
+});
+['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, e => held.forEach(h => h.delete(e.pointerId))));
+addEventListener('blur', () => { held.forEach(h => h.clear()); pauseGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+addEventListener('resize', resize);
+
+$('file').onchange = e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; };
+$('diff').onclick = e => {
+  if (!e.target.dataset.d) return;
+  difficulty = e.target.dataset.d;
+  saveSettings(); syncUI(); showCount();
+};
+['vol', 'off', 'noFail', 'endless', 'tap', 'dens', 'useMine', 'ai'].forEach(id => $(id).addEventListener('input', () => { saveSettings(); syncUI(); }));
+$('dens').addEventListener('change', showCount);
+$('mode').onclick = e => { if (e.target.dataset.m) { lanes = +e.target.dataset.m; saveSettings(); syncUI(); showCount(); } };
+$('theme').onclick = e => { if (e.target.dataset.t) { theme = e.target.dataset.t; saveSettings(); syncUI(); } };
+$('vol2').oninput = () => { $('vol').value = $('vol2').value; saveSettings(); syncUI(); };
+$('start').onclick = () => startGame('play');
+$('demo').onclick = () => startGame('demo');
+$('record').onclick = () => startGame('rec');
+$('saveMap').onclick = saveMap;
+$('deleteMap').onclick = () => {
+  delete memoryMaps[mapKey()];
+  try { localStorage.removeItem(mapKey()); } catch (e) {}
+  showCount();
+};
+$('focus').onclick = e => { if (e.target.dataset.f) { focusOn = e.target.dataset.f; saveSettings(); syncUI(); showCount(); } };
+$('bpm').onclick = e => { if (e.target.dataset.b && features) { features.factor = +e.target.dataset.b; syncUI(); showCount(); } };
+$('useMine').addEventListener('change', showCount);
+$('openSettings').onclick = () => { state = 'settings'; show('settings'); };
+$('closeSettings').onclick = () => { state = 'menu'; showCount(); show('menu'); runNeural(); };
+$('pauseBtn').onclick = pauseGame;
+$('resume').onclick = resumeGame;
+document.querySelectorAll('.restart').forEach(b => b.onclick = () => startGame(mode));
+document.querySelectorAll('.toMenu').forEach(b => b.onclick = toMenu);
+
+
+/* ---------- библиотека, калибровка, тренировка, редактор ---------- */
+let current = null, rate = 1, party = 0, partyCombo = 0;
+const practice = { from: 0, to: 0, rate: .75 };
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const toScreen = id => { state = id; show(id); };
+document.querySelectorAll('.back').forEach(b => b.onclick = () => { calStop(); edStop(); state = 'menu'; show('menu'); showCount(); });
+
+/* библиотека в IndexedDB: сам файл и готовый анализ */
+const trackId = f => `${f.name}:${f.size}`;
+function db(write, action) {
+  return new Promise(resolve => {
+    try {
+      const open = indexedDB.open('neonTiles', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('tracks', { keyPath: 'id' });
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('tracks', write ? 'readwrite' : 'readonly');
+        const request = action(tx.objectStore('tracks'));
+        tx.oncomplete = () => { open.result.close(); resolve(write ? true : request.result); };
+        tx.onerror = tx.onabort = () => { open.result.close(); resolve(null); };
+      };
+    } catch (e) { resolve(null); }
+  });
+}
+const libGet = id => db(false, store => store.get(id));
+const libPut = (file, ft) => db(true, store => store.put({ id: trackId(file), name: file.name, blob: file, features: ft, version: 1 }));
+$('openLibrary').onclick = async () => {
+  toScreen('library');
+  const all = await db(false, store => store.getAll()), box = $('libList');
+  box.textContent = all && all.length ? '' : 'Пока пусто. Выбранные треки появятся здесь.';
+  for (const track of all || []) {
+    const row = document.createElement('div'), play = document.createElement('button'), del = document.createElement('button');
+    row.className = 'item';
+    play.textContent = track.name;
+    del.textContent = '🗑';
+    play.onclick = () => {
+      state = 'menu'; show('menu');
+      loadFile(new File([track.blob], track.name, { type: track.blob.type }));
+    };
+    del.onclick = async () => { await db(true, store => store.delete(track.id)); row.remove(); };
+    row.append(play, del);
+    box.append(row);
+  }
+};
+
+/* калибровка: медиана разницы между щелчком и нажатием */
+let cal = null;
+function calStop() {
+  if (!cal) return;
+  clearTimeout(cal.timer);
+  cal.nodes.forEach(o => { try { o.stop(); } catch (e) {} });
+  cal = null;
+}
+async function calStart() {
+  calStop(); initAudio(); await actx.resume();
+  const t0 = actx.currentTime + 1, step = .6;
+  cal = { t0, step, errors: [], nodes: [] };
+  for (let i = 0; i < 16; i++) {
+    const o = actx.createOscillator(), v = actx.createGain(), at = t0 + i * step;
+    o.frequency.value = i < 2 ? 700 : 1100;
+    v.gain.setValueAtTime(.4, at);
+    v.gain.exponentialRampToValueAtTime(.001, at + .08);
+    o.connect(v); v.connect(gain); o.start(at); o.stop(at + .1);
+    cal.nodes.push(o);
+  }
+  cal.timer = setTimeout(calDone, (16 * step + 1.3) * 1000);
+  $('calInfo').textContent = 'Слушайте и нажимайте…';
+}
+function calTap() {
+  if (!cal) return;
+  const i = Math.round((actx.currentTime - cal.t0) / cal.step);
+  if (i < 2 || i > 15) return;
+  cal.errors[i] = actx.currentTime - cal.t0 - i * cal.step;
+  $('calInfo').textContent = `Принято: ${cal.errors.filter(e => e !== undefined).length} из 14`;
+}
+function calDone() {
+  const list = cal.errors.filter(e => e !== undefined).sort((a, b) => a - b);
+  cal = null;
+  if (list.length < 8) { $('calInfo').textContent = 'Слишком мало нажатий, попробуйте ещё раз.'; return; }
+  const value = Math.max(-300, Math.min(300, Math.round(list[list.length >> 1] * 200) * 5));
+  $('off').value = value; saveSettings(); syncUI();
+  $('calInfo').textContent = `Готово: offset ${value} мс сохранён.`;
+}
+$('openCalib').onclick = () => { $('calInfo').textContent = ''; toScreen('calib'); };
+$('calStart').onclick = () => { $('calStart').blur(); calStart(); };
+$('calTap').addEventListener('pointerdown', calTap);
+addEventListener('keydown', e => { if (state === 'calib' && !e.repeat && e.code !== 'Escape') { e.preventDefault(); calTap(); } });
+
+/* тренировка */
+function practiceUI(changed) {
+  let from = +$('prFrom').value, to = +$('prTo').value;
+  if (to < from + 5) {
+    if (changed === 'prTo') $('prFrom').value = from = Math.max(0, to - 5);
+    else $('prTo').value = to = Math.min(+$('prTo').max, from + 5);
+  }
+  Object.assign(practice, { from, to, rate: $('prRate').value / 100 });
+  $('prFromV').textContent = clock(from); $('prToV').textContent = clock(to); $('prRateV').textContent = $('prRate').value;
+}
+$('openPractice').onclick = () => {
+  const end = Math.floor(buffer.duration);
+  $('prFrom').max = $('prTo').max = end;
+  if (practice.track !== trackName) { practice.track = trackName; $('prFrom').value = 0; $('prTo').value = Math.min(20, end); }
+  practiceUI(); toScreen('practice');
+};
+['prFrom', 'prTo', 'prRate'].forEach(id => $(id).oninput = () => practiceUI(id));
+$('prStart').onclick = () => startGame('practice');
+
+/* редактор карты */
+const ed = { notes: [], pos: 0, playing: false, long: false, start: 0, clicked: 0, drag: null };
+const edc = $('edCanvas'), ex = edc.getContext('2d'), SPAN = 3;
+function edStop() {
+  if (ed.playing) { stopSource(); ed.playing = false; }
+  $('edPlay').textContent = '▶ Слушать';
+}
+$('openEditor').onclick = () => {
+  ed.notes = buildChart().map(n => [n.time, n.lane, n.hold]);
+  ed.pos = 0; $('edPos').max = buffer.duration; $('edInfo').textContent = `Нот: ${ed.notes.length}`;
+  toScreen('editor');
+};
+$('edPlay').onclick = async () => {
+  if (ed.playing) return edStop();
+  await actx.resume();
+  stopSource();
+  ed.start = actx.currentTime + .1 - ed.pos;
+  playAt(actx.currentTime + .1, ed.pos);
+  ed.clicked = ed.notes.findIndex(n => n[0] >= ed.pos);
+  if (ed.clicked < 0) ed.clicked = ed.notes.length;
+  ed.playing = true;
+  $('edPlay').textContent = '❚❚ Стоп';
+};
+$('edPos').oninput = () => { edStop(); ed.pos = +$('edPos').value; };
+$('edLong').onclick = () => { ed.long = !ed.long; $('edLong').textContent = ed.long ? 'Нота: длинная' : 'Нота: обычная'; };
+edc.onpointerdown = e => { edc.setPointerCapture(e.pointerId); ed.drag = { y: e.clientY, pos: ed.pos, moved: false }; };
+edc.onpointermove = e => {
+  if (!ed.drag) return;
+  const dy = e.clientY - ed.drag.y;
+  if (Math.abs(dy) > 8) ed.drag.moved = true;
+  if (ed.drag.moved) { edStop(); ed.pos = Math.max(0, Math.min(buffer.duration, ed.drag.pos + dy / edc.clientHeight * SPAN)); }
+};
+edc.onpointerup = e => {
+  const drag = ed.drag;
+  ed.drag = null;
+  if (!drag || drag.moved) return;
+  const box = edc.getBoundingClientRect(), h = box.height;
+  const lane = Math.min(lanes - 1, Math.floor((e.clientX - box.left) / box.width * lanes));
+  const time = ed.pos + (h * .75 - (e.clientY - box.top)) / h * SPAN;
+  const hit = ed.notes.findIndex(n => n[1] === lane && time > n[0] - .08 && time < n[0] + Math.max(n[2], .08));
+  if (hit >= 0) ed.notes.splice(hit, 1);
+  else if (time >= 0 && time <= buffer.duration) {
+    ed.notes.push([+snap(time).toFixed(3), lane, ed.long ? .8 : 0]);
+    ed.notes.sort((a, b) => a[0] - b[0]);
+  }
+  $('edInfo').textContent = `Нот: ${ed.notes.length}`;
+};
+edc.onpointercancel = () => ed.drag = null;
+function storeMap(map) {
+  memoryMaps[mapKey()] = map;
+  try { localStorage.setItem(mapKey(), JSON.stringify(map)); } catch (e) {}
+  $('useMine').checked = true; saveSettings();
+}
+$('edSave').onclick = () => {
+  if (!ed.notes.length) return $('edInfo').textContent = 'Карта пустая, сохранять нечего.';
+  storeMap(ed.notes);
+  $('edInfo').textContent = `Сохранено, нот: ${ed.notes.length}`;
+};
+$('edExport').onclick = () => {
+  const json = JSON.stringify({ game: 'neon-tiles', track: trackName, duration: buffer.duration, lanes, notes: ed.notes });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  link.download = trackName.replace(/\.[^.]+$/, '') + '.neonmap.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+$('edImport').onclick = () => $('edFile').click();
+$('edFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const map = JSON.parse(await file.text());
+    const ok = map.game === 'neon-tiles' && Array.isArray(map.notes) && map.notes.every(n =>
+      Array.isArray(n) && n.every(Number.isFinite) && n.length === 3 && n[0] >= 0 && n[1] >= 0 && n[2] >= 0 && n[2] < 30);
+    if (!ok) throw new Error('format');
+    ed.notes = map.notes.filter(n => n[0] <= buffer.duration)
+      .map(n => [n[0], Math.min(lanes - 1, Math.floor(n[1])), n[2]]).sort((a, b) => a[0] - b[0]);
+    edStop();
+    $('edInfo').textContent = `Загружено нот: ${ed.notes.length}. Нажмите «Сохранить».` +
+      (Math.abs(map.duration - buffer.duration) > 2 ? ' Внимание: карта сделана для трека другой длины.' : '');
+  } catch (err) { $('edInfo').textContent = 'Это не файл карты.'; }
+};
+function edFrame() {
+  requestAnimationFrame(edFrame);
+  if (state !== 'editor') return;
+  if (ed.playing) {
+    ed.pos = Math.max(ed.pos, actx.currentTime - ed.start);
+    while (ed.clicked < ed.notes.length && ed.notes[ed.clicked][0] - ed.pos < .2) {
+      const n = ed.notes[ed.clicked++];
+      tapSound(n[1], ed.start + n[0]);
+    }
+    if (ed.pos >= buffer.duration) edStop();
+  }
+  $('edPos').value = ed.pos;
+  const w = edc.clientWidth, h = edc.clientHeight, lw = w / lanes;
+  if (edc.width !== w || edc.height !== h) { edc.width = w; edc.height = h; }
+  ex.clearRect(0, 0, w, h);
+  const yOf = t => h * .75 - (t - ed.pos) / SPAN * h;
+  const { onset, step } = features;          // форма атак помогает видеть удары
+  ex.fillStyle = '#ffffff1c';
+  for (let y = 0; y < h; y += 2) {
+    const i = Math.round((ed.pos + (h * .75 - y) / h * SPAN) / step);
+    if (i >= 0 && i < onset.length) ex.fillRect((w - onset[i] * w * .6) / 2, y, onset[i] * w * .6, 2);
+  }
+  ex.fillStyle = '#ffffff33';
+  for (let i = 1; i < lanes; i++) ex.fillRect(i * lw, 0, 1, h);
+  for (const [t, lane, hold] of ed.notes) {
+    const y = yOf(t), top = yOf(t + Math.max(hold, .07));
+    if (y < 0 || top > h) continue;
+    ex.fillStyle = colorOf(lane);
+    ex.fillRect(lane * lw + 8, top, lw - 16, y - top);
+  }
+  ex.fillStyle = '#fff';
+  ex.fillRect(0, h * .75, w, 2);
+  ex.font = '12px monospace';
+  ex.fillText(clock(ed.pos), 6, h * .75 - 6);
+}
+requestAnimationFrame(edFrame);
+
+/* ---------- разбор ошибок и дуэль ---------- */
+let ownLanes = 0, weak = 0;
+function leaveDuel() { if (ownLanes) { lanes = ownLanes; ownLanes = 0; } }
+function duelResults() {
+  const [a, b] = g.duel;
+  $('resTitle').textContent = a.score === b.score ? 'Ничья!' : `Победил игрок ${a.score > b.score ? 1 : 2}! 🏆`;
+  $('resTrack').textContent = trackName;
+  $('timing').textContent = '';
+  const rows = [['Счёт', 'score'], ['Попаданий', 'hit'], ['Макс. комбо', 'max'], ['Ошибок', 'miss']];
+  $('stats').innerHTML = rows.map(([name, key]) => `<div>И1 · ${name}<b>${a[key]}</b></div><div>И2 · ${name}<b>${b[key]}</b></div>`).join('');
+  show('results');
+}
+function review(failed) {
+  if (!g.log.length) return;
+  // самое слабое место: 8 секунд с наибольшим числом промахов и неточностей
+  let best = 0;
+  for (const e of g.log) {
+    const sum = g.log.filter(q => q.time >= e.time && q.time < e.time + 8).reduce((v, q) => v + q.bad, 0);
+    if (sum > best) { best = sum; weak = e.time; }
+  }
+  $('review').classList.remove('hidden');
+  const c = $('revCanvas'), w = c.width = c.clientWidth, h = c.height = 56, x = c.getContext('2d');
+  const at = t => Math.max(0, Math.min(1, t / buffer.duration)) * w;
+  for (let i = 0; i < w; i += 3) {
+    const v = Math.min(1, (features.energy[Math.floor(i / w * features.energy.length)] || 0) * 3);
+    x.fillStyle = '#4a4470';
+    x.fillRect(i, h / 2 - v * h * .4, 2, Math.max(1, v * h * .8));
+  }
+  x.fillStyle = '#ffffff22';
+  x.fillRect(at(weak - 2), 0, Math.max(8, at(weak + 8) - at(weak - 2)), h);
+  for (const e of g.log) {
+    x.fillStyle = e.bad > 1 ? '#ff4466' : '#ffb52e';
+    x.fillRect(at(e.time) - 1, 0, 3, h);
+  }
+  const misses = g.log.filter(e => e.bad > 1).length;
+  $('revInfo').textContent = `Красное: промахи (${misses}), оранжевое: неточно (${g.log.length - misses}). Слабое место: около ${clock(Math.max(0, weak))}.`;
+}
+$('revTrain').onclick = () => {
+  const end = Math.floor(buffer.duration);
+  const from = Math.max(0, Math.min(end - 5, Math.floor(weak - 4))), to = Math.min(end, from + 12);
+  $('prFrom').max = $('prTo').max = end;
+  $('prFrom').value = from; $('prTo').value = Math.max(to, from + 5); $('prRate').value = 75;
+  practice.track = trackName;
+  practiceUI();
+  startGame('practice');
+};
+$('duel').onclick = () => startGame('duel');
+
+/* установка как приложения и работа без сети (только когда игра открыта с сайта) */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
+}
+
+/* Telegram Mini App: скрипт подключается только при запуске из Telegram */
+if (location.hash.includes('tgWebApp')) {
+  const script = document.createElement('script');
+  script.src = 'https://telegram.org/js/telegram-web-app.js';
+  script.onload = () => {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg) return;
+    tg.ready();
+    tg.expand();
+    // иначе свайп по дорожке свернёт игру
+    if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
+    if (tg.isVersionAtLeast('6.1')) { tg.setHeaderColor('#05030f'); tg.setBackgroundColor('#05030f'); }
+    tg.onEvent('deactivated', pauseGame);
+    tg.onEvent('viewportChanged', resize);
+  };
+  document.head.append(script);
+}
+
+loadSettings(); syncUI(); resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
