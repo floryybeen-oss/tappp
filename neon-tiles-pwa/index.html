@@ -120,7 +120,9 @@ button:disabled{opacity:.4;cursor:default;box-shadow:none}
 </div>
 
 <div id="library" class="screen hidden"><div class="card">
-  <h2>Библиотека</h2><div id="libList"></div>
+  <h2>Библиотека</h2>
+  <button id="cloud" class="wide">☁️ Треки из бота</button>
+  <p id="cloudInfo"></p><div id="cloudList"></div><div id="libList"></div>
   <button class="primary back">Назад</button>
 </div></div>
 
@@ -1376,6 +1378,7 @@ const libGet = id => db(false, store => store.get(id));
 const libPut = (file, ft) => db(true, store => store.put({ id: trackId(file), name: file.name, blob: file, features: ft, version: 1 }));
 $('openLibrary').onclick = async () => {
   toScreen('library');
+  $('cloudList').textContent = $('cloudInfo').textContent = '';
   const all = await db(false, store => store.getAll()), box = $('libList');
   box.textContent = all && all.length ? '' : 'Пока пусто. Выбранные треки появятся здесь.';
   for (const track of all || []) {
@@ -1390,6 +1393,48 @@ $('openLibrary').onclick = async () => {
     del.onclick = async () => { await db(true, store => store.delete(track.id)); row.remove(); };
     row.append(play, del);
     box.append(row);
+  }
+};
+
+/* треки, присланные боту: адрес сервера берётся из config.json рядом с игрой */
+const initData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
+async function cloudFetch(path, method = 'GET') {
+  const config = await fetch('config.json', { cache: 'no-store' }).then(r => r.json());
+  const response = await fetch(config.server.replace(/\/+$/, '') + path, { method, headers: { authorization: 'tma ' + initData } });
+  if (!response.ok) throw new Error(response.status);
+  return response;
+}
+$('cloud').onclick = async () => {
+  const info = $('cloudInfo'), box = $('cloudList');
+  box.textContent = '';
+  if (!initData) return info.textContent = 'Откройте игру из Telegram, чтобы увидеть треки из бота.';
+  info.textContent = 'Загружаю список…';
+  try {
+    const list = await (await cloudFetch('/tracks')).json();
+    info.textContent = list.length ? '' : 'Пока пусто. Отправьте боту песню файлом.';
+    for (const track of list) {
+      const row = document.createElement('div'), play = document.createElement('button'), del = document.createElement('button');
+      row.className = 'item';
+      play.textContent = '☁️ ' + track.name;
+      del.textContent = '🗑';
+      play.onclick = async () => {
+        info.textContent = 'Скачиваю…';
+        try {
+          const blob = await (await cloudFetch('/file?id=' + encodeURIComponent(track.id))).blob();
+          if (state !== 'library') return;
+          state = 'menu'; show('menu');
+          loadFile(new File([blob], track.name, { type: track.type }));
+        } catch (e) { info.textContent = 'Не удалось скачать трек. Попробуйте ещё раз.'; }
+      };
+      del.onclick = async () => {
+        try { await cloudFetch('/tracks?id=' + encodeURIComponent(track.id), 'DELETE'); row.remove(); }
+        catch (e) { info.textContent = 'Не удалось удалить.'; }
+      };
+      row.append(play, del);
+      box.append(row);
+    }
+  } catch (e) {
+    info.textContent = e.message === '401' ? 'Сервер не узнал вас. Закройте игру и откройте заново из бота.' : 'Нет связи с сервером бота.';
   }
 };
 
